@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime"
+	"slices"
 	"syscall"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 
 	"github.com/Luppole/Capsule/internal/cgroup"
 	"github.com/Luppole/Capsule/internal/container"
+	"github.com/Luppole/Capsule/internal/network"
 	"github.com/Luppole/Capsule/internal/overlay"
 	"github.com/Luppole/Capsule/internal/sandbox"
 )
@@ -53,7 +55,8 @@ func (e *Engine) Run(c container.Container, streams Streams, started func()) (co
 		return nil
 	}, &state)
 
-	state.Status, state.PID, state.FinishedAt, state.ExitCode = container.Exited, 0, time.Now(), code
+	state.Status, state.PID, state.IP = container.Exited, 0, ""
+	state.FinishedAt, state.ExitCode = time.Now(), code
 	if err != nil {
 		state.Error, state.ExitCode = err.Error(), sandbox.ExitFailure
 		if startErr := new(sandbox.StartError); errors.As(err, &startErr) {
@@ -87,13 +90,36 @@ func (e *Engine) manage(c container.Container, streams Streams, running func(pid
 	}
 	defer func() { _ = group.Delete() }()
 
+	cfg := e.sandboxConfig(c)
+	prepare := group.Add
+	if c.Network == container.NetworkBridge {
+		endpoint, err := e.network.Reserve(c.ID)
+		if err != nil {
+			return 0, err
+		}
+		defer func() { _ = endpoint.Close() }()
+		unpublish, err := network.Publish(c.Ports, endpoint.Address.Addr())
+		if err != nil {
+			return 0, err
+		}
+		defer unpublish()
+		cfg.Endpoint, state.IP = endpoint, endpoint.Address.Addr().String()
+		prepare = func(pid int) error { return errors.Join(group.Add(pid), e.network.Connect(endpoint, pid)) }
+	}
+	identity, err := e.identityMounts(c, cfg.Endpoint)
+	if err != nil {
+		return 0, err
+	}
+	// The user's own mounts come last, so they can replace these.
+	cfg.Mounts = slices.Concat(identity, c.Mounts)
+
 	// Catching signals first means that none can end this process while the
 	// container is half started.
 	signals := make(chan os.Signal, 16)
 	signal.Notify(signals, forwardedSignals...)
 	defer signal.Stop(signals)
 
-	cmd, err := sandbox.Start(e.sandboxConfig(c), conn.child, group.Add)
+	cmd, err := sandbox.Start(cfg, conn.child, prepare)
 	if err != nil {
 		return 0, err
 	}
@@ -122,9 +148,29 @@ func (e *Engine) sandboxConfig(c container.Container) sandbox.Config {
 			Target:    e.Containers.Path(c.ID, "rootfs"),
 		},
 		ReadOnlyRoot: c.ReadOnlyRoot,
-		Mounts:       c.Mounts,
 		HostNetwork:  c.Network == container.NetworkHost,
 	}
+}
+
+// identityMounts writes the files in /etc that depend on the container's name
+// and network, and returns the mounts that put them in place.
+func (e *Engine) identityMounts(c container.Container, endpoint *network.Endpoint) ([]sandbox.Mount, error) {
+	files := map[string]string{"hostname": c.Hostname + "\n", "hosts": network.Hosts(c.Hostname, endpoint)}
+	var mounts []sandbox.Mount
+	switch c.Network {
+	case container.NetworkHost:
+		mounts = append(mounts, sandbox.Mount{Source: "/etc/resolv.conf", Target: "/etc/resolv.conf", ReadOnly: true})
+	case container.NetworkBridge:
+		files["resolv.conf"] = network.ResolvConf()
+	}
+	for name, content := range files {
+		path := e.Containers.Path(c.ID, name)
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			return nil, err
+		}
+		mounts = append(mounts, sandbox.Mount{Source: path, Target: "/etc/" + name})
+	}
+	return mounts, nil
 }
 
 // wait passes signals to a program until it exits.

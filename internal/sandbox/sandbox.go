@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Luppole/Capsule/internal/network"
 	"github.com/Luppole/Capsule/internal/overlay"
 	"github.com/Luppole/Capsule/internal/terminal"
 )
@@ -64,6 +65,8 @@ type Config struct {
 	ReadOnlyRoot bool       `json:"readOnlyRoot"`
 	Mounts       []Mount    `json:"mounts"`
 	HostNetwork  bool       `json:"hostNetwork"`
+	// Endpoint is nil for a container with no network.
+	Endpoint *network.Endpoint `json:"endpoint,omitempty"`
 }
 
 // StartError explains why a container's program did not start.

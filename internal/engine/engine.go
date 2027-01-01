@@ -13,6 +13,7 @@ import (
 	"github.com/Luppole/Capsule/internal/cgroup"
 	"github.com/Luppole/Capsule/internal/container"
 	"github.com/Luppole/Capsule/internal/image"
+	"github.com/Luppole/Capsule/internal/network"
 	"github.com/Luppole/Capsule/internal/sandbox"
 )
 
@@ -20,6 +21,7 @@ import (
 type Engine struct {
 	Images     *image.Store
 	Containers *container.Store
+	network    *network.Network
 }
 
 // Options describes a container to create. Empty fields use the image's values.
@@ -41,6 +43,7 @@ type Options struct {
 	DropCaps     []string
 	Limits       cgroup.Limits
 	Network      string
+	Ports        []network.Port
 }
 
 // New opens the stores below root.
@@ -53,7 +56,7 @@ func New(root string) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Engine{Images: images, Containers: containers}, nil
+	return &Engine{Images: images, Containers: containers, network: network.New(root)}, nil
 }
 
 // Create prepares a container without starting it. The image must be local.
@@ -95,6 +98,7 @@ func (e *Engine) Create(opts Options) (container.Container, error) {
 		Mounts:       opts.Mounts,
 		Limits:       opts.Limits,
 		Network:      opts.Network,
+		Ports:        opts.Ports,
 		StopSignal:   img.Config.StopSignal,
 	}
 	return c, e.Containers.Add(&c)
