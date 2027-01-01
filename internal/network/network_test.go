@@ -10,7 +10,7 @@ import (
 )
 
 func TestReserveSkipsUsedAddresses(t *testing.T) {
-	n := New(t.TempDir())
+	n := &Network{dir: t.TempDir()}
 	id := strings.Repeat("a", 32)
 	first, err := n.Reserve(id)
 	if err != nil {
