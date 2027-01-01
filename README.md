@@ -6,19 +6,26 @@ A container runtime built from scratch in Go. It pulls real images from Docker H
 
 It doesn't use Docker, containerd or runc. The only Go dependency is `golang.org/x/sys`, for system call numbers and wrappers.
 
-![A terminal session: Capsule runs nginx with a memory limit, answers on a published port, and lists its processes and resource use](docs/demo.png)
+![A recorded terminal session: Capsule runs nginx with a memory limit, shows its processes and resource use, and builds and runs an image from a Dockerfile](docs/demo.webp)
 
 ## Try it
 
-You need Linux 5.12 or newer on x86-64 or ARM64, Go 1.26 and `iptables`.
+You need Linux 5.12 or newer on x86-64 or ARM64, and `iptables`. Download the program from the [latest release](https://github.com/Luppole/Capsule/releases/latest):
+
+```sh
+curl -L https://github.com/Luppole/Capsule/releases/latest/download/capsule-linux-amd64.tar.gz | tar xz capsule
+sudo install capsule /usr/local/bin/
+
+sudo capsule run -it alpine sh
+```
+
+On ARM64, take `capsule-linux-arm64.tar.gz`. To build it yourself, you need Go 1.26:
 
 ```sh
 git clone https://github.com/Luppole/Capsule
 cd Capsule
 make build
 sudo make install
-
-sudo capsule run -it alpine sh
 ```
 
 ## What it can do
