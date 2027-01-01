@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/sys/unix"
+	"github.com/Luppole/Capsule/internal/terminal"
 )
 
 const (
@@ -29,12 +29,7 @@ type progress struct {
 }
 
 func newProgress(out *os.File) *progress {
-	return &progress{out: out, tty: isTerminal(out), status: map[string]string{}}
-}
-
-func isTerminal(f *os.File) bool {
-	_, err := unix.IoctlGetTermios(int(f.Fd()), unix.TCGETS)
-	return err == nil
+	return &progress{out: out, tty: terminal.Is(out), status: map[string]string{}}
 }
 
 // Update implements image.Progress.
