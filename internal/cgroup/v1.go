@@ -44,10 +44,11 @@ func (g v1) create(limits Limits) error {
 			return err
 		}
 	}
-	if limits.Pids > 0 {
-		return write(g.dir("pids"), "pids.max", strconv.FormatInt(limits.Pids, 10))
-	}
 	return nil
+}
+
+func (g v1) LimitPids(limit int64) error {
+	return write(g.dir("pids"), "pids.max", strconv.FormatInt(limit, 10))
 }
 
 func (g v1) Add(pid int) error {

@@ -222,7 +222,7 @@ func TestMemoryLimit(t *testing.T) {
 
 func TestProcessLimit(t *testing.T) {
 	t.Parallel()
-	r := sh(t, "for i in 1 2 3 4 5 6 7 8; do sleep 1 & done; wait", "--pids-limit", "5")
+	r := sh(t, "sleep 0.2; for i in 1 2 3 4 5 6 7 8; do sleep 1 & done; wait", "--pids-limit", "2")
 	if !strings.Contains(r.stderr, "can't fork") {
 		t.Errorf("starting too many processes succeeded: %+v", r)
 	}

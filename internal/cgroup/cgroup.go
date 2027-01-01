@@ -43,6 +43,9 @@ type Stats struct {
 type Group interface {
 	// Add moves a process into the group. Its future children follow.
 	Add(pid int) error
+	// LimitPids sets the process limit. Create leaves this one out, because
+	// the threads that set a container up would count towards it.
+	LimitPids(limit int64) error
 	Stats() (Stats, error)
 	// OOMKills counts processes that were killed for exceeding the memory limit.
 	OOMKills() int64
@@ -63,7 +66,7 @@ func Open(id string) Group {
 	return v1{name: filepath.Join(parentName, id)}
 }
 
-// Create makes a group for a container and applies its limits.
+// Create makes a group for a container and applies all limits but Pids.
 func Create(id string, limits Limits) (Group, error) {
 	var err error
 	g := Open(id)
