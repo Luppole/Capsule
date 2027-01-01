@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/Luppole/Capsule/internal/container"
 	"github.com/Luppole/Capsule/internal/engine"
 	"github.com/Luppole/Capsule/internal/image"
+	"github.com/Luppole/Capsule/internal/network"
 	"github.com/Luppole/Capsule/internal/sandbox"
 	"github.com/Luppole/Capsule/internal/terminal"
 )
@@ -40,6 +42,7 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	var (
 		opts                   engine.Options
 		env, volumes, tmpfs    list
+		ports                  list
 		addCaps, dropCaps      list
 		memory, entrypoint     string
 		detach, entrypointUsed bool
@@ -53,13 +56,14 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	fs.StringVar(&opts.Hostname, "hostname", "", "`name` that the container sees as its own")
 	fs.StringVar(&opts.Cwd, "w", "", "working `directory`")
 	fs.StringVar(&opts.User, "u", "", "run as this `user[:group]`")
-	fs.StringVar(&opts.Network, "network", container.NetworkNone, "network `mode`: none or host")
+	fs.StringVar(&opts.Network, "network", container.NetworkBridge, "network `mode`: bridge, none or host")
 	fs.StringVar(&entrypoint, "entrypoint", "", "`program` to use instead of the image's entry point")
 	fs.StringVar(&memory, "memory", "", "memory limit, such as 512m or 2g")
 	fs.Float64Var(&opts.Limits.CPUs, "cpus", 0, "CPU limit, such as 1.5")
 	fs.Int64Var(&opts.Limits.Pids, "pids-limit", 0, "maximum `number` of processes")
 	fs.Var(&env, "e", "set a `NAME=value`, or copy NAME from your environment")
 	fs.Var(&volumes, "v", "make a host path visible, as `host:container[:ro]`")
+	fs.Var(&ports, "p", "publish a port, as `host:container`")
 	fs.Var(&tmpfs, "tmpfs", "mount an empty in-memory filesystem at this `path`")
 	fs.Var(&addCaps, "cap-add", "add a Linux `capability`, or ALL")
 	fs.Var(&dropCaps, "cap-drop", "remove a Linux `capability`, or ALL")
@@ -81,8 +85,18 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	if opts.Limits.CPUs < 0 || opts.Limits.Pids < 0 {
 		return errors.New("limits cannot be negative")
 	}
-	if opts.Network != container.NetworkNone && opts.Network != container.NetworkHost {
-		return fmt.Errorf("unknown network mode %q", opts.Network)
+	if !slices.Contains([]string{container.NetworkBridge, container.NetworkNone, container.NetworkHost}, opts.Network) {
+		return fmt.Errorf("unknown network mode %q. Use bridge, none or host", opts.Network)
+	}
+	if len(ports) > 0 && opts.Network != container.NetworkBridge {
+		return fmt.Errorf("-p does not work with --network %s", opts.Network)
+	}
+	for _, p := range ports {
+		port, err := network.ParsePort(p)
+		if err != nil {
+			return err
+		}
+		opts.Ports = append(opts.Ports, port)
 	}
 	for _, v := range volumes {
 		m, err := parseVolume(v)
