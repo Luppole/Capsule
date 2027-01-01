@@ -6,13 +6,15 @@ import (
 	"time"
 
 	"github.com/Luppole/Capsule/internal/cgroup"
+	"github.com/Luppole/Capsule/internal/network"
 	"github.com/Luppole/Capsule/internal/sandbox"
 )
 
 // Network modes.
 const (
-	NetworkNone = "none"
-	NetworkHost = "host"
+	NetworkBridge = "bridge"
+	NetworkNone   = "none"
+	NetworkHost   = "host"
 )
 
 // Status is a stage in a container's life.
@@ -40,6 +42,7 @@ type Container struct {
 	Mounts       []sandbox.Mount `json:"mounts,omitempty"`
 	Limits       cgroup.Limits   `json:"limits"`
 	Network      string          `json:"network"`
+	Ports        []network.Port  `json:"ports,omitempty"`
 	StopSignal   string          `json:"stopSignal,omitempty"`
 }
 
@@ -50,6 +53,7 @@ func (c Container) ShortID() string { return c.ID[:min(12, len(c.ID))] }
 type State struct {
 	Status     Status    `json:"status"`
 	PID        int       `json:"pid,omitempty"`
+	IP         string    `json:"ip,omitempty"`
 	StartedAt  time.Time `json:"startedAt,omitzero"`
 	FinishedAt time.Time `json:"finishedAt,omitzero"`
 	ExitCode   int       `json:"exitCode"`
