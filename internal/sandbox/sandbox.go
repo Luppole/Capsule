@@ -104,6 +104,11 @@ func Start(cfg Config, stdio Stdio, prepare func(pid int) error) (*exec.Cmd, err
 // Enter runs another program inside a running container. The pid is the
 // container's first process, and prepare works as it does in Start.
 func Enter(pid int, process Process, stdio Stdio, prepare func(pid int) error) (*exec.Cmd, error) {
+	if dynamic {
+		// Part of this runs among the container's files before it gives up its
+		// privileges. It must not load a C library that the container provides.
+		return nil, errors.New("this copy of capsule cannot enter containers. Build it again with CGO_ENABLED=0")
+	}
 	attr := &syscall.SysProcAttr{Setsid: true, Pdeathsig: unix.SIGKILL}
 	return launch(enterName, enterConfig{PID: pid, Process: process}, stdio, attr, prepare)
 }
