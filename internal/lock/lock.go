@@ -12,11 +12,23 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// ErrHeld reports that another process holds a lock.
+var ErrHeld = errors.New("lock is held by another process")
+
 // Exclusive waits until no other process holds the lock at path, then takes it.
 func Exclusive(path string) (release func(), err error) { return acquire(path, unix.LOCK_EX) }
 
 // Shared waits until no process holds the lock exclusively, then joins it.
 func Shared(path string) (release func(), err error) { return acquire(path, unix.LOCK_SH) }
+
+// TryExclusive takes the lock at once, or returns ErrHeld.
+func TryExclusive(path string) (release func(), err error) {
+	release, err = acquire(path, unix.LOCK_EX|unix.LOCK_NB)
+	if errors.Is(err, unix.EWOULDBLOCK) {
+		return nil, ErrHeld
+	}
+	return release, err
+}
 
 func acquire(path string, how int) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
