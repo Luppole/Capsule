@@ -18,6 +18,7 @@ func commands() map[string]command {
 		"logs":    {"[OPTIONS] CONTAINER", "Show what a container has printed", logsCommand},
 		"exec":    {"[OPTIONS] CONTAINER COMMAND...", "Run another program in a running container", execCommand},
 		"inspect": {"CONTAINER", "Show a container's configuration and state as JSON", inspectCommand},
+		"stats":   {"[OPTIONS]", "Show what running containers use", statsCommand},
 
 		engine.ManagerCommand: {run: manageCommand},
 	}
