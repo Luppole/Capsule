@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/Luppole/Capsule/internal/rootpath"
 )
 
 type identity struct {
@@ -64,6 +66,21 @@ func lookupUser(spec, passwdPath, groupPath string) (identity, error) {
 		return false
 	})
 	return id, err
+}
+
+// LookupOwner finds a "user[:group]" in the user database of an image whose
+// files are at root.
+func LookupOwner(root, spec string) (uid, gid int, err error) {
+	passwd, err := rootpath.Resolve(root, "/etc/passwd")
+	if err != nil {
+		return 0, 0, err
+	}
+	group, err := rootpath.Resolve(root, "/etc/group")
+	if err != nil {
+		return 0, 0, err
+	}
+	id, err := lookupUser(spec, passwd, group)
+	return id.uid, id.gid, err
 }
 
 func lookupGroup(name, groupPath string) (int, error) {
