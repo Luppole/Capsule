@@ -37,10 +37,11 @@ func (g v2) create(limits Limits) error {
 			return err
 		}
 	}
-	if limits.Pids > 0 {
-		return write(g.dir, "pids.max", strconv.FormatInt(limits.Pids, 10))
-	}
 	return nil
+}
+
+func (g v2) LimitPids(limit int64) error {
+	return write(g.dir, "pids.max", strconv.FormatInt(limit, 10))
 }
 
 func (g v2) Add(pid int) error { return write(g.dir, "cgroup.procs", strconv.Itoa(pid)) }

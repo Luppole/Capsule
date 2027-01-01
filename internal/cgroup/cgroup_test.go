@@ -59,6 +59,9 @@ func TestGroup(t *testing.T) {
 	if err := g.Add(cmd.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
+	if err := g.LimitPids(10); err != nil {
+		t.Fatal(err)
+	}
 	stats, err := g.Stats()
 	if err != nil {
 		t.Fatal(err)
