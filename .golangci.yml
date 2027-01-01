@@ -1,0 +1,19 @@
+version: "2"
+linters:
+  enable:
+    - gocritic
+    - misspell
+    - revive
+    - unconvert
+    - unparam
+  settings:
+    revive:
+      rules:
+        - name: exported
+        - name: error-strings
+        - name: indent-error-flow
+        - name: package-comments
+formatters:
+  enable:
+    - gofmt
+    - goimports
