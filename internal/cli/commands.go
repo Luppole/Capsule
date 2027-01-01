@@ -15,6 +15,7 @@ func commands() map[string]command {
 		"stop":  {"[OPTIONS] CONTAINER...", "Stop running containers", stopCommand},
 		"kill":  {"[OPTIONS] CONTAINER...", "Send a signal to running containers", killCommand},
 		"rm":    {"[OPTIONS] CONTAINER...", "Delete containers", rmCommand},
+		"exec":  {"[OPTIONS] CONTAINER COMMAND...", "Run another program in a running container", execCommand},
 
 		engine.ManagerCommand: {run: manageCommand},
 	}
