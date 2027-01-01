@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -111,16 +112,11 @@ func newApp() (*app, error) {
 func printHelp(w io.Writer) {
 	_, _ = fmt.Fprint(w, "Capsule runs isolated Linux containers.\n\nUsage: capsule COMMAND [OPTIONS]\n\nCommands:\n")
 	all := commands()
-	names := make([]string, 0, len(all))
-	for name, cmd := range all {
-		if cmd.summary == "" {
+	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
+	for _, name := range sortedKeys(all) {
+		if all[name].summary == "" {
 			continue
 		}
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	tw := tabwriter.NewWriter(w, 0, 0, 3, ' ', 0)
-	for _, name := range names {
 		_, _ = fmt.Fprintf(tw, "  %s\t%s\n", name, all[name].summary)
 	}
 	_ = tw.Flush()
@@ -143,10 +139,27 @@ func flagSet(name string) *flag.FlagSet {
 	return fs
 }
 
-// parse reads flags and checks how many arguments follow. A negative maximum
-// means no limit.
+// parse reads flags, which can be anywhere on the line, and checks how many
+// other arguments there are. A negative maximum means no limit.
 func parse(fs *flag.FlagSet, args []string, minimum, maximum int) error {
-	if err := fs.Parse(args); err != nil {
+	var others []string
+	for {
+		if err := parseLeading(fs, args, 0, -1); err != nil {
+			return err
+		}
+		if fs.NArg() == 0 {
+			break
+		}
+		// Parsing stops at the first argument, so step over it and go on.
+		others, args = append(others, fs.Arg(0)), fs.Args()[1:]
+	}
+	return parseLeading(fs, append([]string{"--"}, others...), minimum, maximum)
+}
+
+// parseLeading is like parse, but stops at the first argument that is not a
+// flag. Whatever follows belongs to the program that will run in a container.
+func parseLeading(fs *flag.FlagSet, args []string, minimum, maximum int) error {
+	if err := fs.Parse(splitFlags(fs, args)); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return err
 		}
@@ -157,6 +170,42 @@ func parse(fs *flag.FlagSet, args []string, minimum, maximum int) error {
 	}
 	return nil
 }
+
+// splitFlags turns combined flags such as "-it" into "-i -t", which Go's flag
+// package does not do. Only flags that take no value can be combined.
+func splitFlags(fs *flag.FlagSet, args []string) []string {
+	isSwitch := func(name string) bool {
+		f := fs.Lookup(name)
+		if f == nil {
+			return false
+		}
+		b, ok := f.Value.(interface{ IsBoolFlag() bool })
+		return ok && b.IsBoolFlag()
+	}
+	var split []string
+	for i := 0; i < len(args); i++ {
+		name := strings.TrimLeft(args[i], "-")
+		if name == "" || name == args[i] {
+			// Flags end at the first argument, or at "--".
+			return append(split, args[i:]...)
+		}
+		letters := strings.Split(name, "")
+		if fs.Lookup(name) == nil && !strings.HasPrefix(args[i], "--") && !slices.ContainsFunc(letters, func(l string) bool { return !isSwitch(l) }) {
+			for _, letter := range letters {
+				split = append(split, "-"+letter)
+			}
+			continue
+		}
+		split = append(split, args[i])
+		if fs.Lookup(name) != nil && !isSwitch(name) && i+1 < len(args) {
+			i++ // The next argument is this flag's value.
+			split = append(split, args[i])
+		}
+	}
+	return split
+}
+
+func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 // each runs fn for every argument, so one failure does not stop the rest.
 func each(args []string, fn func(string) error) error {
