@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"github.com/Luppole/Capsule/internal/cgroup"
 	"github.com/Luppole/Capsule/internal/container"
 )
 
@@ -73,6 +74,10 @@ func (e *Engine) Remove(name string, force bool) error {
 		return err
 	}
 	defer release()
+	// This is only left behind if the container's manager was killed.
+	if err := cgroup.Open(c.ID).Delete(); err != nil {
+		return err
+	}
 	return e.Containers.Remove(c.ID)
 }
 
