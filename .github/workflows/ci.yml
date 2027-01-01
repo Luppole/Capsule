@@ -19,3 +19,16 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: GOARCH=arm64 go build ./...
+
+  # This runner uses cgroup version 2 and has a direct internet connection.
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Run kernel tests as root
+        run: sudo env "PATH=$PATH" go test -count=1 ./internal/...
+      - name: Run real containers
+        run: sudo env "PATH=$PATH" CAPSULE_INTEGRATION=1 CAPSULE_TEST_INTERNET=1 go test -count=1 -v -timeout 5m ./test
