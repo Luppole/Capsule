@@ -25,17 +25,10 @@ type list []string
 func (l *list) String() string     { return strings.Join(*l, ",") }
 func (l *list) Set(s string) error { *l = append(*l, s); return nil }
 
-// interactiveFlags adds -i and -t, and the combined form that everyone types.
+// interactiveFlags adds -i and -t.
 func interactiveFlags(fs *flag.FlagSet, stdin, tty *bool) {
 	fs.BoolVar(stdin, "i", false, "pass your input to the program")
 	fs.BoolVar(tty, "t", false, "give the program a terminal")
-	both := func(s string) error {
-		on, err := strconv.ParseBool(s)
-		*stdin, *tty = on, on
-		return err
-	}
-	fs.BoolFunc("it", "short for -i -t", both)
-	fs.BoolFunc("ti", "short for -i -t", both)
 }
 
 func runCommand(ctx context.Context, a *app, args []string) error {
@@ -67,7 +60,7 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	fs.Var(&tmpfs, "tmpfs", "mount an empty in-memory filesystem at this `path`")
 	fs.Var(&addCaps, "cap-add", "add a Linux `capability`, or ALL")
 	fs.Var(&dropCaps, "cap-drop", "remove a Linux `capability`, or ALL")
-	if err := parse(fs, args, 1, -1); err != nil {
+	if err := parseLeading(fs, args, 1, -1); err != nil {
 		return err
 	}
 	fs.Visit(func(f *flag.Flag) { entrypointUsed = entrypointUsed || f.Name == "entrypoint" })
