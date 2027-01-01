@@ -8,6 +8,8 @@ import (
 	"runtime"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/Luppole/Capsule/internal/netlink"
 )
 
 // Files that launch passes to its child.
@@ -71,8 +73,24 @@ func containerInit() error {
 	if err := unix.Sethostname([]byte(cfg.Hostname)); err != nil {
 		return fmt.Errorf("set hostname: %w", err)
 	}
+	if err := setupNetwork(cfg); err != nil {
+		return err
+	}
 	if err := setupFilesystem(cfg); err != nil {
 		return err
 	}
 	return execute(cfg.Process)
+}
+
+func setupNetwork(cfg Config) error {
+	if cfg.HostNetwork {
+		return nil
+	}
+	if err := netlink.SetUp("lo"); err != nil {
+		return err
+	}
+	if cfg.Endpoint == nil {
+		return nil
+	}
+	return cfg.Endpoint.Configure()
 }
