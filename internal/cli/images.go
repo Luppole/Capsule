@@ -7,7 +7,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/Luppole/Capsule/internal/image"
 	"github.com/Luppole/Capsule/internal/reference"
 )
 
@@ -16,22 +15,21 @@ func pullCommand(ctx context.Context, a *app, args []string) error {
 	if err := parse(fs, args, 1, 1); err != nil {
 		return err
 	}
-	_, err := a.pull(ctx, fs.Arg(0))
-	return err
+	return a.pull(ctx, fs.Arg(0))
 }
 
-func (a *app) pull(ctx context.Context, name string) (image.Image, error) {
+func (a *app) pull(ctx context.Context, name string) error {
 	ref, err := reference.Parse(name)
 	if err != nil {
-		return image.Image{}, err
+		return err
 	}
 	fmt.Fprintln(os.Stderr, "Pulling", ref.Familiar())
-	img, err := a.images.Pull(ctx, ref, newProgress(os.Stderr))
+	img, err := a.engine.Images.Pull(ctx, ref, newProgress(os.Stderr))
 	if err != nil {
-		return image.Image{}, err
+		return err
 	}
 	fmt.Fprintf(os.Stderr, "Pulled %s (%s, %s)\n", ref.Familiar(), img.ShortID(), formatSize(img.Size))
-	return img, nil
+	return nil
 }
 
 func imagesCommand(_ context.Context, a *app, args []string) error {
@@ -39,7 +37,7 @@ func imagesCommand(_ context.Context, a *app, args []string) error {
 	if err := parse(fs, args, 0, 0); err != nil {
 		return err
 	}
-	images, err := a.images.List()
+	images, err := a.engine.Images.List()
 	if err != nil {
 		return err
 	}
@@ -56,10 +54,10 @@ func rmiCommand(_ context.Context, a *app, args []string) error {
 	if err := parse(fs, args, 1, -1); err != nil {
 		return err
 	}
-	if err := each(fs.Args(), a.images.Remove); err != nil {
+	if err := each(fs.Args(), a.engine.Images.Remove); err != nil {
 		return err
 	}
-	return a.images.Prune(func() ([]string, error) { return nil, nil })
+	return a.engine.Images.Prune(a.engine.Containers.Layers)
 }
 
 func formatAge(t time.Time) string {

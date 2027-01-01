@@ -9,13 +9,15 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
 	"golang.org/x/sys/unix"
 
-	"github.com/Luppole/Capsule/internal/image"
+	"github.com/Luppole/Capsule/internal/engine"
+	"github.com/Luppole/Capsule/internal/sandbox"
 )
 
 const defaultRoot = "/var/lib/capsule"
@@ -23,7 +25,7 @@ const defaultRoot = "/var/lib/capsule"
 // Version is set at build time.
 var Version = "dev"
 
-// command is one subcommand, such as "pull".
+// command is one subcommand, such as "pull". Help leaves out any that have no summary.
 type command struct {
 	usage   string
 	summary string
@@ -32,8 +34,7 @@ type command struct {
 
 // app holds what every command needs.
 type app struct {
-	root   string
-	images *image.Store
+	engine *engine.Engine
 }
 
 // exitError carries a container's exit code through to the shell.
@@ -60,6 +61,8 @@ func Main(args []string) int {
 		return 2
 	}
 
+	// Directories that containers see must stay readable for all of their users.
+	unix.Umask(0o022)
 	ctx, stop := signal.NotifyContext(context.Background(), unix.SIGINT, unix.SIGTERM)
 	defer stop()
 	a, err := newApp()
@@ -80,6 +83,9 @@ func Main(args []string) int {
 		return 130
 	}
 	fmt.Fprintln(os.Stderr, "capsule:", err)
+	if start := new(sandbox.StartError); errors.As(err, &start) {
+		return start.Code
+	}
 	return 1
 }
 
@@ -91,18 +97,25 @@ func newApp() (*app, error) {
 	if root == "" {
 		root = defaultRoot
 	}
-	images, err := image.NewStore(root)
+	// Overlay mount options cannot contain these characters.
+	if !filepath.IsAbs(root) || strings.ContainsAny(root, ":,\\") {
+		return nil, fmt.Errorf("CAPSULE_ROOT must be an absolute path without \":\", \",\" or \"\\\": %s", root)
+	}
+	eng, err := engine.New(root)
 	if err != nil {
 		return nil, err
 	}
-	return &app{root: root, images: images}, nil
+	return &app{engine: eng}, nil
 }
 
 func printHelp(w io.Writer) {
 	_, _ = fmt.Fprint(w, "Capsule runs isolated Linux containers.\n\nUsage: capsule COMMAND [OPTIONS]\n\nCommands:\n")
 	all := commands()
 	names := make([]string, 0, len(all))
-	for name := range all {
+	for name, cmd := range all {
+		if cmd.summary == "" {
+			continue
+		}
 		names = append(names, name)
 	}
 	slices.Sort(names)
