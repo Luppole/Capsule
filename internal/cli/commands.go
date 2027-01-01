@@ -10,6 +10,12 @@ func commands() map[string]command {
 		"rmi":    {"IMAGE...", "Remove images", rmiCommand},
 		"run":    {"[OPTIONS] IMAGE [COMMAND...]", "Create and start a container", runCommand},
 
+		"ps":    {"[OPTIONS]", "List containers", psCommand},
+		"start": {"CONTAINER...", "Start stopped containers in the background", startCommand},
+		"stop":  {"[OPTIONS] CONTAINER...", "Stop running containers", stopCommand},
+		"kill":  {"[OPTIONS] CONTAINER...", "Send a signal to running containers", killCommand},
+		"rm":    {"[OPTIONS] CONTAINER...", "Delete containers", rmCommand},
+
 		engine.ManagerCommand: {run: manageCommand},
 	}
 }
