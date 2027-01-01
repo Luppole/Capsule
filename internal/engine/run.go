@@ -123,7 +123,13 @@ func (e *Engine) manage(c container.Container, streams Streams, running func(pid
 	if err != nil {
 		return 0, err
 	}
-	if err := errors.Join(conn.start(), running(cmd.Process.Pid)); err != nil {
+	if c.Limits.Pids > 0 {
+		// The user's program has replaced Capsule's own threads by now. The
+		// limit applies whenever a process is created, so it still counts
+		// whatever the program has started in the meantime.
+		err = group.LimitPids(c.Limits.Pids)
+	}
+	if err := errors.Join(err, conn.start(), running(cmd.Process.Pid)); err != nil {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		return 0, err
