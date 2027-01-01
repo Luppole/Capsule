@@ -45,6 +45,9 @@ func New(root string) *Network { return &Network{dir: filepath.Join(root, "netwo
 // Reserve picks a free address for a container. The address stays reserved
 // until Close, or until this process ends.
 func (n *Network) Reserve(containerID string) (*Endpoint, error) {
+	if err := os.MkdirAll(n.dir, 0o700); err != nil {
+		return nil, err
+	}
 	for ip := gateway.Next(); subnet.Contains(ip.Next()); ip = ip.Next() {
 		release, err := lock.TryExclusive(filepath.Join(n.dir, ip.String()+".lock"))
 		if errors.Is(err, lock.ErrHeld) {
