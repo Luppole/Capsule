@@ -376,3 +376,73 @@ func TestInternet(t *testing.T) {
 		t.Errorf("no answer from example.com: %+v", r)
 	}
 }
+
+func TestBuild(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write := func(name, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("input.txt", "one\n")
+	write("private.key", "secret")
+	write(".dockerignore", "*.key\n")
+	write("Dockerfile", `
+ARG BASE
+FROM $BASE AS work
+ARG WHO=nobody
+ENV GREETING="hello $WHO"
+WORKDIR /src
+COPY . .
+RUN ls; echo "$GREETING" | cat - input.txt > out.txt
+USER nobody
+RUN id -un
+
+FROM $BASE AS unused
+RUN exit 1
+
+FROM scratch
+COPY --from=work --chown=7:8 /src/out.txt /data/
+COPY --from=work /bin/busybox /bin/
+COPY --from=work /lib/ld-musl* /lib/
+ENTRYPOINT ["/bin/busybox"]
+CMD ["cat", "/data/out.txt"]
+`)
+	const name = "capsule-test-build"
+	build := func(options ...string) string {
+		t.Helper()
+		args := append([]string{"build", "-t", name, "--build-arg", "BASE=" + image}, options...)
+		return must(t, append(args, dir)...)
+	}
+
+	out := build()
+	if strings.Contains(out, "private.key") || !strings.Contains(out, "input.txt") || !strings.Contains(out, "\nnobody\n") {
+		t.Errorf("first build printed:\n%s", out)
+	}
+	if got := must(t, "run", "--rm", name); got != "hello nobody\none" {
+		t.Errorf("image printed %q", got)
+	}
+	if got := must(t, "run", "--rm", name, "stat", "-c", "%u:%g", "/data/out.txt"); got != "7:8" {
+		t.Errorf("owner = %s, want 7:8", got)
+	}
+
+	// Two RUN steps and four COPY steps create layers.
+	if n := strings.Count(build(), "cached"); n != 6 {
+		t.Errorf("an identical build used the cache %d times, want 6", n)
+	}
+	write("input.txt", "two\n")
+	if n := strings.Count(build(), "cached"); n != 0 {
+		t.Errorf("a build with a changed input used the cache %d times, want 0", n)
+	}
+	build("--build-arg", "WHO=you")
+	if got := must(t, "run", "--rm", name); got != "hello you\ntwo" {
+		t.Errorf("image printed %q", got)
+	}
+
+	write("Dockerfile", "FROM "+image+"\nRUN exit 3\n")
+	if r := capsule(t, "build", dir); r.code == 0 || !strings.Contains(r.stderr, "line 2: RUN: the command failed with exit code 3") {
+		t.Errorf("a failing step gave %+v", r)
+	}
+}
