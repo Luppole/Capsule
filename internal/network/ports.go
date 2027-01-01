@@ -22,7 +22,11 @@ type Port struct {
 }
 
 func (p Port) String() string {
-	return fmt.Sprintf("%s->%d/tcp", net.JoinHostPort(p.HostIP, strconv.Itoa(int(p.Host))), p.Container)
+	host := p.HostIP
+	if host == "" {
+		host = "*"
+	}
+	return fmt.Sprintf("%s->%d", net.JoinHostPort(host, strconv.Itoa(int(p.Host))), p.Container)
 }
 
 // ParsePort reads "[ip:]host:container[/tcp]".

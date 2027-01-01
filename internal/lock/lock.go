@@ -30,10 +30,9 @@ func TryExclusive(path string) (release func(), err error) {
 	return release, err
 }
 
+// acquire does not create missing directories. A lock in a directory that has
+// been deleted must fail instead of bringing the directory back.
 func acquire(path string, how int) (func(), error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, err
-	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
