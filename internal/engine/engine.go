@@ -56,7 +56,7 @@ func New(root string) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Engine{Images: images, Containers: containers, network: network.New(root)}, nil
+	return &Engine{Images: images, Containers: containers, network: network.New()}, nil
 }
 
 // Create prepares a container without starting it. The image must be local.

@@ -39,8 +39,9 @@ type Endpoint struct {
 // Network manages the shared bridge. Its directory holds lock files.
 type Network struct{ dir string }
 
-// New returns the network whose state is below root.
-func New(root string) *Network { return &Network{dir: filepath.Join(root, "network")} }
+// New returns the machine's network. There is one bridge even when containers
+// are stored in several places, so the locks are not stored with them.
+func New() *Network { return &Network{dir: "/run/capsule"} }
 
 // Reserve picks a free address for a container. The address stays reserved
 // until Close, or until this process ends.
