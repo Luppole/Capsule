@@ -78,8 +78,8 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	if opts.Limits.CPUs < 0 || opts.Limits.Pids < 0 {
 		return errors.New("limits cannot be negative")
 	}
-	if !slices.Contains([]string{container.NetworkBridge, container.NetworkNone, container.NetworkHost}, opts.Network) {
-		return fmt.Errorf("unknown network mode %q. Use bridge, none or host", opts.Network)
+	if err := checkNetwork(opts.Network); err != nil {
+		return err
 	}
 	if len(ports) > 0 && opts.Network != container.NetworkBridge {
 		return fmt.Errorf("-p does not work with --network %s", opts.Network)
@@ -128,6 +128,13 @@ func runCommand(ctx context.Context, a *app, args []string) error {
 	}
 	code, err := a.engine.Run(c, streams, nil)
 	return exitWith(code, err)
+}
+
+func checkNetwork(mode string) error {
+	if !slices.Contains([]string{container.NetworkBridge, container.NetworkNone, container.NetworkHost}, mode) {
+		return fmt.Errorf("unknown network mode %q. Use bridge, none or host", mode)
+	}
+	return nil
 }
 
 func manageCommand(_ context.Context, a *app, args []string) error {
