@@ -56,10 +56,10 @@ func enter() error {
 		Stdout:     os.Stdout,
 		Stderr:     os.Stderr,
 		ExtraFiles: []*os.File{configR, os.NewFile(statusFD, "status"), os.NewFile(selfFD, "self")},
-		SysProcAttr: &syscall.SysProcAttr{
-			Setsid:    true,
-			Pdeathsig: unix.SIGKILL,
-		},
+		// Pdeathsig does not work here. Go checks the parent's process ID after
+		// the fork, and a parent outside the namespace looks like a dead one.
+		// The child asks for the signal itself, in execute.
+		SysProcAttr: &syscall.SysProcAttr{Setsid: true},
 	}
 	if cfg.Process.TTY {
 		cmd.ExtraFiles = append(cmd.ExtraFiles, os.NewFile(consoleFD, "console"))
